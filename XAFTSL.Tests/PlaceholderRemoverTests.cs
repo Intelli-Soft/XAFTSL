@@ -50,4 +50,16 @@ public class PlaceholderRemoverTests
         Assert.DoesNotContain("%", remover.NameWithoutPlaceHolder());
         Assert.DoesNotContain("@", remover.NameWithoutPlaceHolder());
     }
+
+    [Fact]
+    public void PlaceholderWithWhitespace_IsRecognizedAndNormalized()
+    {
+        var remover = new PlaceholderRemover("Item {0 } and { 0} and { 1 }");
+
+        Assert.True(remover.HasPlaceholder());
+        Assert.Equal(3, remover.Count());
+        Assert.Equal(2, remover.GetListOfPlaceHolders().Count);
+        Assert.Contains("{0}", remover.GetListOfPlaceHolders());
+        Assert.Contains("{1}", remover.GetListOfPlaceHolders());
+    }
 }

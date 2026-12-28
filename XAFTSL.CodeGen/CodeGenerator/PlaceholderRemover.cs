@@ -12,7 +12,7 @@ namespace XAFTSL.CodeGen.CodeGenerator
     internal class PlaceholderRemover
     {
         private static readonly Regex s_irregularCharsRegex = new(@"[<>'""/;`%@]", RegexOptions.Compiled);
-        private static readonly Regex s_placeholderRegex = new(@"\{\d+\}", RegexOptions.Compiled);
+        private static readonly Regex s_placeholderRegex = new(@"\{\s*(\d+)\s*\}", RegexOptions.Compiled);
 
         private readonly string myName;
         private readonly List<string> myListOfPlaceHolders = new();
@@ -45,9 +45,10 @@ namespace XAFTSL.CodeGen.CodeGenerator
             myReturnNameWithoutPlaceHolder = myName;
             while (locMatch.Success)
             {
-                if (!myListOfPlaceHolders.Contains(locMatch.Value))
+                string normalizedPlaceholder = $"{{{locMatch.Groups[1].Value}}}";
+                if (!myListOfPlaceHolders.Contains(normalizedPlaceholder))
                 {
-                    myListOfPlaceHolders.Add(locMatch.Value);
+                    myListOfPlaceHolders.Add(normalizedPlaceholder);
                 }
 
                 myReturnNameWithoutPlaceHolder = myReturnNameWithoutPlaceHolder.Replace(locMatch.Value, "_");
