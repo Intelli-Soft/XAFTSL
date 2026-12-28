@@ -68,4 +68,21 @@ public class RenameTests
         Assert.Equal("@class", Rename.PropertyName("class", csharpProps));
         Assert.Equal("[Class]", Rename.PropertyName("class", vbProps));
     }
+
+    [Fact]
+    public void PropertyName_PreservesUnicodeCombiningMarks()
+    {
+        var props = new CodeGenProperties
+        {
+            CodeGenerator = TypeOfCodeGenerator.C,
+            TextChange = TypeOfTextChange.None
+        };
+
+        string first = Rename.PropertyName("दिन", props);
+        string second = Rename.PropertyName("दीन", props);
+
+        Assert.Equal("दिन", first);
+        Assert.Equal("दीन", second);
+        Assert.NotEqual(first, second);
+    }
 }

@@ -5,6 +5,7 @@
 // </copyright>
 //-----------------------------------------------------------------------
 
+using System.Globalization;
 using System.Text;
 using XAFTSL.CodeGen.Interfaces;
 
@@ -81,12 +82,23 @@ namespace XAFTSL.CodeGen.Domain
             var sb = new StringBuilder(input.Length);
             foreach (char c in input)
             {
-                if (char.IsLetterOrDigit(c) || c == '_')
+                if (IsValidIdentifierChar(c))
                 {
                     sb.Append(c);
                 }
             }
             return sb.ToString();
+        }
+
+        private static bool IsValidIdentifierChar(char c)
+        {
+            if (char.IsLetterOrDigit(c) || c == '_')
+                return true;
+
+            UnicodeCategory category = CharUnicodeInfo.GetUnicodeCategory(c);
+            return category is UnicodeCategory.NonSpacingMark
+                or UnicodeCategory.SpacingCombiningMark
+                or UnicodeCategory.ConnectorPunctuation;
         }
     }
 }
