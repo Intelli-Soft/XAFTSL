@@ -52,6 +52,9 @@ namespace XAFTSL.CodeGen.CodeGenerator
                 {
                     var lastItem = segment.Split('.').Last();
                     var className = Domain.Rename.PropertyName(lastItem, classNamingProperties);
+                    if (string.IsNullOrEmpty(className))
+                        continue;
+
                     WriteClassStart(className, baseIndent + classDepth);
                     classDepth++;
                 }
