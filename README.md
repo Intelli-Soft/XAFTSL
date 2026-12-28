@@ -18,7 +18,7 @@ This software comes without UI and is fully .NET 8.0 supported.
 ## Usage
 
 ```cmd
-XAFSTL.exe [options]
+XAFTSL.exe [options]
 
  /?               - Show the help screen.
  /n:namespace     - Namespace of the generated code.

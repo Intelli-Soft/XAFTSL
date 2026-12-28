@@ -1,106 +1,97 @@
-﻿//-----------------------------------------------------------------------
-// <copyright file="Preperation.cs" company="Intell!Soft">
+//-----------------------------------------------------------------------
+// <copyright file="Preparation.cs" company="Intell!Soft">
 //     Author: Harald Bacik
 //     Copyright (c) Intell!Soft. All rights reserved.
-//     Last changed Dienstag, 2. April 2024 @ 02.04.2024 08:47:03
 // </copyright>
 //-----------------------------------------------------------------------
 
-using System;
 using System.Text;
 using XAFTSL.CodeGen.CodeGenerator;
 using XAFTSL.CodeGen.Domain;
+using XAFTSL.CodeGen.Enums;
 using XAFTSL.CodeGen.Interfaces;
 
 namespace XAFTSL
 {
     internal class Preparation
     {
+        private static readonly string[] s_knownPrefixes =
+        {
+            "/n:", "/d:", "/x:", "/l:", "/t:", "/f:", "/pre:", "/post:"
+        };
+
         private string myDestinationArgument = string.Empty;
         private string myFrameworkArgument = string.Empty;
         private string myLanguageArgument = string.Empty;
-
         private string myNameSpaceArgument = string.Empty;
-
-        private NodePreparation? myNodePreparation = null;
+        private NodePreparation? myNodePreparation;
         private string myPostFixArgument = string.Empty;
         private string myPrefixArgument = string.Empty;
         private string myTextOptionsArgument = string.Empty;
-        private CodeGen.Enums.TypeOfCodeGenerator myTypeOfCodeGenerator;
-        private CodeGen.Enums.TypeOfTextChange myTypeOfTextChange;
-
-        private CodeGen.Enums.TypeOfVersion myTypeOfVersion;
+        private TypeOfCodeGenerator myTypeOfCodeGenerator;
+        private TypeOfTextChange myTypeOfTextChange;
+        private TypeOfVersion myTypeOfVersion;
         private string myXafmlArgument = string.Empty;
 
+        private static string GetArgumentValue(string[] args, string prefix)
+        {
+            string? match = args.FirstOrDefault(arg => arg.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+            return match == null ? string.Empty : match.Substring(prefix.Length);
+        }
 
         public bool CheckArgumentsAreCorrect(string[] args)
         {
-            var locReturnValue = true;
+            bool locReturnValue = true;
 
-            myNameSpaceArgument = args.FirstOrDefault(locArgument => locArgument.StartsWith("/n:"))?.Replace(
-                    "/n:",
-                    string.Empty) ??
-                string.Empty;
-            myDestinationArgument = args.FirstOrDefault(locArgument => locArgument.StartsWith("/d:"))?.Replace(
-                    "/d:",
-                    string.Empty) ??
-                string.Empty;
-            myXafmlArgument = args.FirstOrDefault(locArgument => locArgument.StartsWith("/x:"))?.Replace(
-                    "/x:",
-                    string.Empty) ??
-                string.Empty;
-            myLanguageArgument = args.FirstOrDefault(locArgument => locArgument.StartsWith("/l:"))?.Replace(
-                    "/l:",
-                    string.Empty) ??
-                string.Empty;
-            myTextOptionsArgument = args.FirstOrDefault(locArgument => locArgument.StartsWith("/t:"))?.Replace(
-                    "/t:",
-                    string.Empty) ??
-                string.Empty;
-            myFrameworkArgument = args.FirstOrDefault(locArgument => locArgument.StartsWith("/f:"))?.Replace(
-                    "/f:",
-                    string.Empty) ??
-                string.Empty;
-            myPrefixArgument = args.FirstOrDefault(locArgument => locArgument.StartsWith("/pre:"))?.Replace(
-                    "/pre:",
-                    string.Empty) ??
-                string.Empty;
-            myPostFixArgument = args.FirstOrDefault(locArgument => locArgument.StartsWith("/post:"))?.Replace(
-                    "/post:",
-                    string.Empty) ??
-                string.Empty;
+            foreach (string arg in args)
+            {
+                if (!s_knownPrefixes.Any(prefix => arg.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+                {
+                    Console.WriteLine($"Unknown argument: {arg}");
+                    locReturnValue = false;
+                }
+            }
 
-            if(myNameSpaceArgument == string.Empty)
+            myNameSpaceArgument = GetArgumentValue(args, "/n:");
+            myDestinationArgument = GetArgumentValue(args, "/d:");
+            myXafmlArgument = GetArgumentValue(args, "/x:");
+            myLanguageArgument = GetArgumentValue(args, "/l:");
+            myTextOptionsArgument = GetArgumentValue(args, "/t:");
+            myFrameworkArgument = GetArgumentValue(args, "/f:");
+            myPrefixArgument = GetArgumentValue(args, "/pre:");
+            myPostFixArgument = GetArgumentValue(args, "/post:");
+
+            if (string.IsNullOrEmpty(myNameSpaceArgument))
             {
                 Console.WriteLine("Missing argument: /n:namespace");
                 locReturnValue = false;
             }
 
-            if(myDestinationArgument == string.Empty)
+            if (string.IsNullOrEmpty(myDestinationArgument))
             {
                 Console.WriteLine("Missing argument: /d:destination");
                 locReturnValue = false;
             }
 
-            if(myXafmlArgument == string.Empty)
+            if (string.IsNullOrEmpty(myXafmlArgument))
             {
                 Console.WriteLine("Missing argument: /x:xafml file");
                 locReturnValue = false;
             }
 
-            if(myLanguageArgument == string.Empty)
+            if (string.IsNullOrEmpty(myLanguageArgument))
             {
                 Console.WriteLine("Missing argument: /l:language");
                 locReturnValue = false;
             }
 
-            if(myTextOptionsArgument == string.Empty)
+            if (string.IsNullOrEmpty(myTextOptionsArgument))
             {
                 Console.WriteLine("Missing argument: /t:textoptions");
                 locReturnValue = false;
             }
 
-            if(myFrameworkArgument == string.Empty)
+            if (string.IsNullOrEmpty(myFrameworkArgument))
             {
                 Console.WriteLine("Missing argument: /f:framework");
                 locReturnValue = false;
@@ -111,15 +102,15 @@ namespace XAFTSL
 
         public bool CheckXAFMLFile(string fileName)
         {
-            if(!File.Exists(fileName))
-            {
+            if (!File.Exists(fileName))
                 return false;
-            }
+
             try
             {
                 myNodePreparation = new NodePreparation(fileName);
                 return myNodePreparation.FileIsXAFMLFile;
-            } catch
+            }
+            catch
             {
                 return false;
             }
@@ -127,41 +118,46 @@ namespace XAFTSL
 
         public bool ConvertArgumentToEnumAreCorrect()
         {
-            var locReturnValue = true;
-            if(Enum.TryParse(myLanguageArgument, out myTypeOfCodeGenerator) == false)
+            bool locReturnValue = true;
+
+            if (!Enum.TryParse(myLanguageArgument, ignoreCase: true, out myTypeOfCodeGenerator)
+                || !Enum.IsDefined(typeof(TypeOfCodeGenerator), myTypeOfCodeGenerator))
             {
                 Console.WriteLine("Wrong argument: /l:language");
                 locReturnValue = false;
             }
 
-            if(Enum.TryParse(myTextOptionsArgument, out myTypeOfTextChange) == false)
+            if (!Enum.TryParse(myTextOptionsArgument, ignoreCase: true, out myTypeOfTextChange)
+                || !Enum.IsDefined(typeof(TypeOfTextChange), myTypeOfTextChange))
             {
                 Console.WriteLine("Wrong argument: /t:textoptions");
                 locReturnValue = false;
             }
 
-            if(Enum.TryParse(myFrameworkArgument, out myTypeOfVersion) == false)
+            if (!Enum.TryParse(myFrameworkArgument, ignoreCase: true, out myTypeOfVersion)
+                || !Enum.IsDefined(typeof(TypeOfVersion), myTypeOfVersion))
             {
                 Console.WriteLine("Wrong argument: /f:framework");
                 locReturnValue = false;
             }
-
 
             return locReturnValue;
         }
 
         public bool GenerateCode()
         {
-            if(!CheckXAFMLFile(myXafmlArgument))
+            if (!CheckXAFMLFile(myXafmlArgument))
             {
                 Console.WriteLine("Wrong argument: /x:xafml file does not exist or is not a xafml file");
                 return false;
             }
-            if(myNodePreparation == null)
+
+            if (myNodePreparation == null)
             {
                 Console.WriteLine("Missing node preparation");
                 return false;
             }
+
             ICodeGenProperties locCodeProperty = new CodeGenProperties
             {
                 CodeGenerator = myTypeOfCodeGenerator,
@@ -172,16 +168,20 @@ namespace XAFTSL
                 Prefix = myPrefixArgument
             };
 
-            ICodeGenerator? locCodeGenerator = null;
-            if(locCodeProperty.CodeGenerator == CodeGen.Enums.TypeOfCodeGenerator.C)
-                locCodeGenerator = new CodeGen.CodeGenerator.CSharp.Factory();
-            else
-                locCodeGenerator = new CodeGen.CodeGenerator.VisualBasic.Factory();
+            using ICodeGenerator locCodeGenerator = locCodeProperty.CodeGenerator == TypeOfCodeGenerator.C
+                ? new CodeGen.CodeGenerator.CSharp.Factory()
+                : new CodeGen.CodeGenerator.VisualBasic.Factory();
 
             locCodeGenerator.GenerateCode(locCodeProperty, myNodePreparation.GetNodes());
-            var locReturn = locCodeGenerator.GetCode();
+            string locReturn = locCodeGenerator.GetCode();
+
+            string? destinationDir = Path.GetDirectoryName(myDestinationArgument);
+            if (!string.IsNullOrEmpty(destinationDir))
+            {
+                Directory.CreateDirectory(destinationDir);
+            }
+
             File.WriteAllText(myDestinationArgument, locReturn, Encoding.UTF8);
-            locCodeGenerator.Dispose();
             return true;
         }
     }

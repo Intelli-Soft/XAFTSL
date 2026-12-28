@@ -1,12 +1,10 @@
-﻿//-----------------------------------------------------------------------
+//-----------------------------------------------------------------------
 // <copyright file="NodePreparation.cs" company="Intell!Soft">
 //     Author: Harald Bacik
 //     Copyright (c) Intell!Soft. All rights reserved.
-//     Last changed Dienstag, 2. April 2024 @ 02.04.2024 07:41:38
 // </copyright>
 //-----------------------------------------------------------------------
-using System;
-using System.Linq;
+
 using System.Xml.Linq;
 using XAFTSL.CodeGen.Interfaces;
 
@@ -14,66 +12,107 @@ namespace XAFTSL.CodeGen.Domain
 {
     public class NodePreparation
     {
-        private bool myFileIsXAFMLFile = true;
-
+        private readonly bool myFileIsXAFMLFile;
         private readonly IEnumerable<XElement>? myNodeElements;
 
         public NodePreparation(string fileName)
         {
             try
             {
-                myNodeElements = XElement.Load(fileName).Elements(Predefinitions.XAFMLLocalizationNode);
-            } catch
+                var root = XElement.Load(fileName);
+                myFileIsXAFMLFile = IsValidXafmlRoot(root);
+                if (myFileIsXAFMLFile)
+                {
+                    myNodeElements = GetLocalizationElements(root);
+                }
+            }
+            catch
             {
                 myFileIsXAFMLFile = false;
             }
         }
 
-
-        private List<INodeData> GetListOfNodeData(IEnumerable<XElement> xmlNodeData)
+        private NodePreparation(XElement? root)
         {
-            List<INodeData> locListOfNodeData = new List<INodeData>();
-            foreach(XElement locXMLNodeData in xmlNodeData)
+            if (root != null && IsValidXafmlRoot(root))
             {
-                Context.XAFMLNodeData locNodeData = new Context.XAFMLNodeData();
-                if(locXMLNodeData.Name.ToString() == Predefinitions.XAFMLLocalizationItem)
-                {
-                    if(locXMLNodeData.FirstAttribute?.Name.ToString() == Predefinitions.XAFMLLocalizationItemAttribute)
-                    {
-                        locNodeData.PropertyName = locXMLNodeData.FirstAttribute.Value;
-                        locNodeData.IsAllowedToExport = true;
-                    }
-                }
+                myFileIsXAFMLFile = true;
+                myNodeElements = GetLocalizationElements(root);
+            }
+            else
+            {
+                myFileIsXAFMLFile = false;
+            }
+        }
 
-                locListOfNodeData.Add(locNodeData);
+        public static NodePreparation FromXml(string xmlContent)
+        {
+            try
+            {
+                var root = XElement.Parse(xmlContent);
+                return new NodePreparation(root);
+            }
+            catch
+            {
+                return new NodePreparation((XElement?)null);
+            }
+        }
+
+        private static bool IsValidXafmlRoot(XElement root)
+        {
+            return root.Name.LocalName == "Application"
+                || root.Name.LocalName == Predefinitions.XAFMLLocalizationNode;
+        }
+
+        private static IEnumerable<XElement> GetLocalizationElements(XElement root)
+        {
+            if (root.Name.LocalName == Predefinitions.XAFMLLocalizationNode)
+            {
+                return new[] { root };
+            }
+
+            return root.Elements(Predefinitions.XAFMLLocalizationNode);
+        }
+
+        private static List<INodeData> GetListOfNodeData(IEnumerable<XElement> xmlNodeData)
+        {
+            List<INodeData> locListOfNodeData = new();
+            foreach (XElement locXMLNodeData in xmlNodeData)
+            {
+                if (locXMLNodeData.Name.LocalName != Predefinitions.XAFMLLocalizationItem)
+                    continue;
+
+                var nameAttribute = locXMLNodeData.Attribute(Predefinitions.XAFMLLocalizationItemAttribute);
+                if (nameAttribute != null && !string.IsNullOrWhiteSpace(nameAttribute.Value))
+                {
+                    locListOfNodeData.Add(new Context.XAFMLNodeData
+                    {
+                        PropertyName = nameAttribute.Value,
+                        IsAllowedToExport = true
+                    });
+                }
             }
             return locListOfNodeData;
         }
 
-        private INode GetNode(XElement xmlNode)
+        private static INode GetNode(XElement xmlNode)
         {
-            Context.XAFMLNode locNode = new Context.XAFMLNode();
-            if(xmlNode != null)
+            Context.XAFMLNode locNode = new();
+            var locXmlNodeGroupAttribute = xmlNode.Attribute(Predefinitions.XAFMLLocalizationGroupAttribute);
+
+            if (locXmlNodeGroupAttribute != null)
             {
-                var locXmlNodeGroupAttribute = xmlNode.Attribute(Predefinitions.XAFMLLocalizationGroupAttribute);
+                locNode.NodeName = locXmlNodeGroupAttribute.Value;
 
-                if(locXmlNodeGroupAttribute != null)
+                var items = xmlNode.Elements(Predefinitions.XAFMLLocalizationItem).ToList();
+                if (items.Count > 0)
                 {
-                    locNode.NodeName = locXmlNodeGroupAttribute.Value.ToString();
+                    locNode.NodeData = GetListOfNodeData(items);
+                }
 
-                    if(xmlNode.Elements(Predefinitions.XAFMLLocalizationGroup).Count() > 0)
-                    {
-                        foreach(XElement locNodeElement in xmlNode.Elements(Predefinitions.XAFMLLocalizationGroup))
-                        {
-                            var locChildNode = GetNode(locNodeElement);
-                            locNode.ChildNodes.Add(locChildNode);
-                            if(locNodeElement.Elements(Predefinitions.XAFMLLocalizationItem).Count() > 0)
-                            {
-                                locChildNode.NodeData = GetListOfNodeData(
-                                    locNodeElement.Elements(Predefinitions.XAFMLLocalizationItem));
-                            }
-                        }
-                    }
+                foreach (XElement locNodeElement in xmlNode.Elements(Predefinitions.XAFMLLocalizationGroup))
+                {
+                    locNode.ChildNodes.Add(GetNode(locNodeElement));
                 }
             }
             return locNode;
@@ -81,10 +120,10 @@ namespace XAFTSL.CodeGen.Domain
 
         public List<INode> GetNodes()
         {
-            List<INode> locNodes = new List<INode>();
-            if(myNodeElements != null)
+            List<INode> locNodes = new();
+            if (myNodeElements != null)
             {
-                foreach(XElement locNodeElement in myNodeElements.Elements(Predefinitions.XAFMLLocalizationGroup))
+                foreach (XElement locNodeElement in myNodeElements.Elements(Predefinitions.XAFMLLocalizationGroup))
                 {
                     locNodes.Add(GetNode(locNodeElement));
                 }
