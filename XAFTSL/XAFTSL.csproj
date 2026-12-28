@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\XAFTSL.CodeGen\XAFTSL.CodeGen.csproj" />
+    <InternalsVisibleTo Include="XAFTSL.Tests" />
   </ItemGroup>
 
 </Project>

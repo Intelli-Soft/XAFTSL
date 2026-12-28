@@ -1,83 +1,104 @@
-﻿//-----------------------------------------------------------------------
+//-----------------------------------------------------------------------
 // <copyright file="Rename.cs" company="Intell!Soft">
 //     Author: Harald Bacik
 //     Copyright (c) Intell!Soft. All rights reserved.
-//     Last changed Dienstag, 2. April 2024 @ 02.04.2024 07:45:16
 // </copyright>
 //-----------------------------------------------------------------------
-using System;
-using System.Linq;
+
+using System.Globalization;
+using System.Text;
 using XAFTSL.CodeGen.Interfaces;
 
 namespace XAFTSL.CodeGen.Domain
 {
-    internal class Rename
+    internal static class Rename
     {
+        private static readonly IReservedWords s_csharpReservedWords = new CodeGenerator.CSharp.ReservedWords();
+        private static readonly IReservedWords s_vbReservedWords = new CodeGenerator.VisualBasic.ReservedWords();
+
         public static string PropertyName(string originalName, ICodeGenProperties generatorProperty)
         {
-            if(string.IsNullOrEmpty(originalName))
+            if (string.IsNullOrWhiteSpace(originalName))
                 return string.Empty;
 
             string locReturnName = originalName.Trim();
 
-            var locAllWords = locReturnName.Split(" ");
-            for(int locItemIndex = 0; locItemIndex < locAllWords.Length; locItemIndex++)
+            var locAllWords = locReturnName.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int locItemIndex = 0; locItemIndex < locAllWords.Length; locItemIndex++)
             {
-                switch(generatorProperty.TextChange)
+                string word = locAllWords[locItemIndex];
+                switch (generatorProperty.TextChange)
                 {
                     case Enums.TypeOfTextChange.None:
                         break;
 
                     case Enums.TypeOfTextChange.FirstToUpper:
-                        if(locAllWords[locItemIndex].Length == 0)
-                            Console.WriteLine("Empty string can not be capitalized");
-                        else if(locReturnName.Length == 1)
-                            locAllWords[locItemIndex] = char.ToUpper(locAllWords[locItemIndex][0]).ToString();
-                        else
-                            locAllWords[locItemIndex] = char.ToUpper(locAllWords[locItemIndex][0]) +
-                                locAllWords[locItemIndex].Substring(1);
+                        locAllWords[locItemIndex] = word.Length == 1
+                            ? char.ToUpper(word[0]).ToString()
+                            : char.ToUpper(word[0]) + word.Substring(1);
                         break;
 
                     case Enums.TypeOfTextChange.ToLower:
-                        if(locAllWords[locItemIndex].Length == 0)
-                            Console.WriteLine("Empty string can not be changed to lower");
-                        else
-                            locAllWords[locItemIndex] = locAllWords[locItemIndex].ToLower();
+                        locAllWords[locItemIndex] = word.ToLower();
                         break;
+
                     case Enums.TypeOfTextChange.ToUpper:
-                        if(locAllWords[locItemIndex].Length == 0)
-                            Console.WriteLine("Empty string can not be changed to upper");
-                        else
-                            locAllWords[locItemIndex] = locAllWords[locItemIndex].ToUpper();
+                        locAllWords[locItemIndex] = word.ToUpper();
                         break;
                 }
             }
-            locReturnName = string.Join(string.Empty, locAllWords.ToArray());
 
-            if(!string.IsNullOrEmpty(generatorProperty.Prefix))
+            locReturnName = SanitizeIdentifier(string.Concat(locAllWords));
+
+            if (!string.IsNullOrEmpty(generatorProperty.Prefix))
             {
-                locReturnName = generatorProperty.Prefix.Trim() + locReturnName;
+                locReturnName = SanitizeIdentifier(generatorProperty.Prefix.Trim()) + locReturnName;
             }
-            if(!string.IsNullOrEmpty(generatorProperty.Postfix))
+            if (!string.IsNullOrEmpty(generatorProperty.Postfix))
             {
-                locReturnName = locReturnName + generatorProperty.Postfix.Trim();
+                locReturnName += SanitizeIdentifier(generatorProperty.Postfix.Trim());
             }
 
-            IReservedWords? locReservedWords = null;
-            switch(generatorProperty.CodeGenerator)
+            if (locReturnName.Length > 0 && char.IsDigit(locReturnName[0]))
             {
-                case Enums.TypeOfCodeGenerator.C:
-                    CodeGenerator.CSharp.ReservedWords locCSharpReservedWords = new();
-                    locReservedWords = locCSharpReservedWords;
-                    break;
-                case Enums.TypeOfCodeGenerator.VB:
-                    CodeGenerator.VisualBasic.ReservedWords locVBReservedWords = new();
-                    locReservedWords = locVBReservedWords;
-                    break;
+                locReturnName = "_" + locReturnName;
             }
-            locReturnName = locReservedWords?.GetPropertyName(locReturnName) ?? string.Empty;
 
-            return locReturnName;
+            IReservedWords? locReservedWords = generatorProperty.CodeGenerator switch
+            {
+                Enums.TypeOfCodeGenerator.C => s_csharpReservedWords,
+                Enums.TypeOfCodeGenerator.VB => s_vbReservedWords,
+                _ => null
+            };
+
+            return locReservedWords?.GetPropertyName(locReturnName) ?? locReturnName;
+        }
+
+        private static string SanitizeIdentifier(string input)
+        {
+            if (string.IsNullOrEmpty(input))
+                return string.Empty;
+
+            var sb = new StringBuilder(input.Length);
+            foreach (char c in input)
+            {
+                if (IsValidIdentifierChar(c))
+                {
+                    sb.Append(c);
+                }
+            }
+            return sb.ToString();
+        }
+
+        private static bool IsValidIdentifierChar(char c)
+        {
+            if (char.IsLetterOrDigit(c) || c == '_')
+                return true;
+
+            UnicodeCategory category = CharUnicodeInfo.GetUnicodeCategory(c);
+            return category is UnicodeCategory.NonSpacingMark
+                or UnicodeCategory.SpacingCombiningMark
+                or UnicodeCategory.ConnectorPunctuation;
         }
     }
 }
