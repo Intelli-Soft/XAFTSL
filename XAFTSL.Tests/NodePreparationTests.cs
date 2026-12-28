@@ -83,6 +83,28 @@ public class NodePreparationTests
     }
 
     [Fact]
+    public void Common_GetNames_PreservesTrailingWhitespaceInGroupName()
+    {
+        const string xml = """
+            <Application>
+              <Localization>
+                <LocalizationGroup Name="Messages">
+                  <LocalizationGroup Name="Errors ">
+                    <LocalizationItem Name="NotFound" />
+                  </LocalizationGroup>
+                </LocalizationGroup>
+              </Localization>
+            </Application>
+            """;
+
+        var prep = NodePreparation.FromXml(xml);
+        var names = Common.GetNames(prep.GetNodes());
+
+        Assert.Single(names);
+        Assert.Equal(@"Messages\Errors ", names[0].GroupName);
+    }
+
+    [Fact]
     public void FromXml_InvalidXml_ReturnsFileIsNotXafml()
     {
         var prep = NodePreparation.FromXml("<not valid xml");

@@ -12,8 +12,8 @@ namespace XAFTSL.CodeGen.CodeGenerator
         private static IEnumerable<LocalizationNaming> GetLocalizationNaming(Interfaces.INode nodeData, string parentGroupName)
         {
             string currentGroupName = string.IsNullOrEmpty(parentGroupName)
-                ? nodeData.NodeName.Trim()
-                : $@"{parentGroupName}\{nodeData.NodeName}".Trim();
+                ? nodeData.NodeName
+                : $@"{parentGroupName}\{nodeData.NodeName}";
 
             if (nodeData.NodeData != null)
             {
